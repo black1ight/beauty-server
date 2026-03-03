@@ -1,0 +1,169 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id          String    @unique @default(cuid())
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+  email       String    @unique
+  phone       String?   @unique
+  password    String?
+  username    String
+  picture     String?
+  permissions String[]  @default([])
+  role        Role      @default(CLIENT)
+  provider    Provider?
+  appointments Appointment[]
+
+  @@map("user")
+}
+
+model Provider {
+  id            String         @unique @default(cuid())
+  name          String         @unique
+  description   String
+  userId        String         @unique @map("user_id")
+  createdAt     DateTime       @default(now()) @map("created_at")
+  updatedAt     DateTime       @updatedAt @map("updated_at")
+  organisations Organisation[]
+  user          User           @relation(fields: [userId], references: [id])
+
+  @@map("provider")
+}
+
+model Organisation {
+  id              String           @id @default(cuid())
+  slug            String           @unique
+  name            String           @unique
+  providerId      String
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  appointments    Appointment[]
+  locations       Location[]
+  masters         Master[]
+  provider        Provider         @relation(fields: [providerId], references: [id])
+  services        Service[]
+  specializations Specialization[]
+}
+
+model Master {
+  id              String                 @id @default(cuid())
+  name            String
+  photo           String?
+  color           String                 
+  organisationId  String
+  createdAt       DateTime               @default(now())
+  appointments    Appointment[]
+  organisation    Organisation           @relation(fields: [organisationId], references: [id])
+  locations       MasterLocation[]
+  specializations MasterSpecialization[]
+  services        Service[]              @relation("MasterServices")
+}
+
+model Location {
+  id             String           @unique @default(cuid())
+  name           String           @unique
+  address        String           
+  providerId     String
+  organisationId String
+  appointments   Appointment[]
+  organisation   Organisation     @relation(fields: [organisationId], references: [id])
+  masterLinks    MasterLocation[]
+}
+
+model MasterLocation {
+  id         String   @unique @default(cuid())
+  masterId   String
+  locationId String
+  isActive   Boolean  @default(true)
+  location   Location @relation(fields: [locationId], references: [id])
+  master     Master   @relation(fields: [masterId], references: [id])
+
+  @@unique([masterId, locationId])
+}
+
+model Specialization {
+  id             String                 @id @default(cuid())
+  organisationId String
+  code           String
+  name           String
+  masters        MasterSpecialization[]
+  organisation   Organisation           @relation(fields: [organisationId], references: [id])
+
+  @@unique([organisationId, code])
+}
+
+model MasterSpecialization {
+  masterId         String
+  specializationId String
+  master           Master         @relation(fields: [masterId], references: [id])
+  specialization   Specialization @relation(fields: [specializationId], references: [id])
+
+  @@id([masterId, specializationId])
+}
+
+
+
+model Appointment {
+  id             String            @id @default(cuid())
+  date           DateTime
+  startTime      String
+  endTime        String
+  status         AppointmentStatus @default(PLANNED)
+  organisationId String
+  masterId       String
+  locationId     String
+  totalPrice     Int
+  paid           Boolean           @default(false)
+  createdAt      DateTime          @default(now())
+  clientId       String
+  client         User              @relation(fields: [clientId], references: [id])
+  location       Location         @relation(fields: [locationId], references: [id])
+  master         Master            @relation(fields: [masterId], references: [id])
+  organisation   Organisation      @relation(fields: [organisationId], references: [id])
+  services       AppointmentService[]
+}
+
+model Service {
+  id             String        @id @default(cuid())
+  name           String
+  price          Int
+  durationMin    Int
+  organisationId String
+  createdAt      DateTime      @default(now())
+  appointments   AppointmentService[]
+  organisation   Organisation  @relation(fields: [organisationId], references: [id])
+  masters        Master[]      @relation("MasterServices")
+}
+
+model AppointmentService {
+  id             String @id @default(cuid())
+  appointmentId  String
+  serviceId      String
+
+  name           String @default("")
+  durationMin    Int
+  price          Int
+  order          Int
+
+  appointment   Appointment @relation(fields: [appointmentId], references: [id])
+  service       Service     @relation(fields: [serviceId], references: [id])
+}
+
+enum AppointmentStatus {
+  PLANNED
+  CONFIRMED
+  COMPLETED
+  CANCELLED
+}
+
+enum Role {
+  ADMIN
+  PROVIDER
+  CLIENT
+}
